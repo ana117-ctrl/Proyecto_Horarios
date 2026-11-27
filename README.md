@@ -1,5 +1,59 @@
 # Sistema de Gestión de Horarios Académicos
 
+## Núcleo del algoritmo genético — Oswaldo
+
+Se añadió `src/algoritmo/ga.py` como módulo independiente. La interfaz descrita
+en este manual sigue ejecutando el backend C++ de backtracking. La integración
+del AG con la interfaz y el ajuste experimental quedan para la etapa de Emmanuel.
+
+Desde esta carpeta, con el entorno virtual de la carpeta superior:
+
+```bash
+../venv/bin/python -m src.algoritmo.ga datos_universidad.xlsx --semilla 42
+../venv/bin/python -m unittest test_ga -v
+```
+
+El cromosoma es una tupla de `Gen(clase_id, profesor, slot_id)`. Cada posición
+identifica una hora requerida de un grupo y materia; `ga.clases` permite consultar
+el grupo, materia, cuatrimestre y número de hora, y `ga.slots` el día y horario.
+Los genes son inmutables. El cruce uniforme intercambia asignaciones de la misma
+clase, sin duplicar ni perder horas. Una materia puede tener distintos profesores
+por hora, como en el motor previo; imponer un único profesor por materia requeriría
+una restricción adicional acordada por el equipo.
+
+Incluye población aleatoria con reparación heurística opcional, selección por
+torneo, elitismo, mutación por movimiento de clase e intercambio de slots,
+reparación y ejecución reproducible con semilla local. Los dominios respetan
+capacitación, turno del grupo y disponibilidad explícita del profesor, incluyendo
+minutos. La preferencia de turno del profesor queda para el futuro fitness blando.
+Los modelos de entrada no se modifican y sus `horas_asignadas` previas no se usan:
+se genera un horario nuevo.
+
+```python
+from src.data.lector_excel import leer_excel
+from src.algoritmo.ga import AlgoritmoGenetico
+
+ga = AlgoritmoGenetico(*leer_excel("datos_universidad.xlsx"), semilla=42)
+# Sustituir por fitness(individuo) de Valeria; los valores mayores son mejores.
+# ga.fitness = fitness
+resultado = ga.ejecutar(poblacion=40, generaciones=50, elitismo=2)
+if resultado.violaciones == 0:
+    horario = ga.a_horario(resultado.mejor)
+```
+
+El fitness de prueba es el negativo del número de infracciones básicas de
+dominio, choques de grupo/profesor y exceso de capacidad semanal; cero es factible
+según esas comprobaciones. No sustituye `fitness.py` de Valeria ni el validador
+independiente final de Lili. La reparación voraz puede dejar choques si no encuentra
+un hueco: nunca elimina clases para aparentar una solución. `resultado.violaciones`
+lo informa y `a_horario` rechaza resultados con infracciones.
+
+`ejecutar` acepta tamaño de población, generaciones, tasas de cruce y mutación,
+elitismo, torneo y un objetivo opcional. Devuelve el mejor individuo global,
+fitness, generaciones e historial del mejor fitness acumulado. Sin objetivo
+ejecuta todas las generaciones; la demostración usa objetivo cero porque conoce
+su fitness de prueba. No se garantiza un óptimo ni una solución para toda entrada.
+
 ## Manual Técnico
 
 
